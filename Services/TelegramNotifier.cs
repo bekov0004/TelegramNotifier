@@ -27,6 +27,13 @@ public class TelegramNotifier : ITelegramNotifier
     {
         if (!_options.Enabled) return;
         if (_options.IsExceptionExcluded(ex)) return;
+
+        if (_options.UseLiveCards)
+        {
+            await SendLiveCardAsync(ex, context);
+            return;
+        }
+
         if (_throttle.IsDuplicate(ex)) return;
 
         var caption = BuildExceptionCaption(ex, context);
@@ -46,6 +53,35 @@ public class TelegramNotifier : ITelegramNotifier
 
         var prefix = GetLevelPrefix(level);
         await ProcessAsync($"{prefix} {message}", null);
+    }
+
+    private async Task SendLiveCardAsync(Exception ex, HttpContext? context)
+    {
+        var frames = LiveCardRenderer.ShortFrames(ex.StackTrace);
+        var type = ex.GetType();
+
+        // The same error is the same type thrown at the same place: messages often contain an id
+        var key = $"{type.FullName}|{(frames.Count > 0 ? frames[0] : ex.Message)}";
+
+        LiveCard Create()
+        {
+            var route = context == null ? null : $"{context.Request.Method} {context.Request.Path}";
+            var source = string.Join(" · ", new[] { _options.ApplicationName, _options.EnvironmentName, route }
+                .Where(s => !string.IsNullOrEmpty(s)));
+            return new LiveCard
+            {
+                Key = key,
+                Type = type.Name,
+                Message = ex.Message,
+                Source = source,
+                Caption = LiveCardRenderer.Cut(string.Join(" · ", new[] { $"🔴 {type.Name}", source }.Where(s => s != "")), 200),
+                Report = BuildExceptionFile(ex, context, null),
+                Frames = frames
+            };
+        }
+
+        if (_queue.LiveCards.Register(key, Create, _options.LiveCardWindow, DateTimeOffset.UtcNow, out var card))
+            await _queue.EnqueueAsync(new TelegramMessage { Card = card });
     }
 
     // A broken formatter must not hide the exception it was given

@@ -18,6 +18,19 @@ public class TelegramNotifierOptions
     public ICollection<Type> ExcludedExceptionTypes { get; set; } = new List<Type>();
     public TimeSpan DuplicateThrottleWindow { get; set; } = TimeSpan.Zero;
 
+    /// <summary>
+    /// One card per error that counts its repeats, instead of a message for each of them:
+    /// an HTML widget in a private chat, a rich message in groups and channels.
+    /// Replaces <see cref="DuplicateThrottleWindow"/> and <see cref="ExceptionFormatter"/> for exceptions.
+    /// </summary>
+    public bool UseLiveCards { get; set; }
+
+    /// <summary>How long a card counts repeats. After that the same error gets a new card, with a notification.</summary>
+    public TimeSpan LiveCardWindow { get; set; } = TimeSpan.FromHours(1);
+
+    // An edit counts as a sent message, and a group accepts 20 of them per minute
+    internal TimeSpan LiveCardUpdateInterval { get; set; } = TimeSpan.FromSeconds(5);
+
     public bool IsExceptionExcluded(Exception ex)
         => ExcludedExceptionTypes.Any(t => t.IsAssignableFrom(ex.GetType()));
 }
