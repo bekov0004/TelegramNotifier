@@ -16,6 +16,7 @@ A lightweight .NET library for sending logs and exceptions to Telegram with supp
 - Duplicate throttling — suppresses repeated exceptions within a time window
 - App name and environment included in notifications automatically
 - Custom exception formatter
+- Live error cards — one interactive card per error that counts its repeats
 
 ---
 
@@ -100,6 +101,8 @@ builder.Services.AddTelegramNotifier(
 | `EnvironmentName`        | `string?`         | auto         | Environment shown in notifications (auto-filled from host)|
 | `DuplicateThrottleWindow`| `TimeSpan`        | `Zero`       | Suppress duplicate exception types within this window    |
 | `ExcludedExceptionTypes` | `ICollection<Type>`| `[]`        | Exception types (and subclasses) to never send           |
+| `UseLiveCards`           | `bool`            | `false`      | One card per error that counts its repeats               |
+| `LiveCardWindow`         | `TimeSpan`        | 1 hour       | How long a card counts repeats                           |
 | `ExceptionFormatter`     | `Func<Exception, HttpContext?, string>?` | `null` | Custom formatter for exception body    |
 
 ---
@@ -158,6 +161,31 @@ public class OrdersController : ControllerBase
     }
 }
 ```
+
+---
+
+## Live error cards
+
+One card per error instead of a message for every repeat:
+
+```csharp
+options.UseLiveCards = true;
+options.LiveCardWindow = TimeSpan.FromHours(1); // default
+```
+
+The card shows the error, where it happened, how many times and when. Repeats update it silently.
+
+| Chat | What is sent |
+|------|--------------|
+| Private chat with the bot (positive `ChatId`) | [HTML widget](https://core.telegram.org/bots/widgets) with a chart, stack trace and copy button. The full report follows as a silent `.txt` reply |
+| Group, forum topic or channel | Rich message with a counter, chart and collapsible report |
+| Telegram refuses both | The ordinary report. Its repeats are not shown |
+
+- The same error means the same exception type thrown at the same place in the code, even with another message.
+- After `LiveCardWindow` a repeating error gets a new card, with a notification.
+- `DuplicateThrottleWindow` and `ExceptionFormatter` are not used for exceptions while live cards are on.
+- Counters are kept in memory: after a restart, the error gets a new card.
+- Widgets need a recent Telegram app. Older apps show only the caption.
 
 ---
 
