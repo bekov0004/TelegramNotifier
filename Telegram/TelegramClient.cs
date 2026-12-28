@@ -51,12 +51,12 @@ internal sealed class TelegramClient
                 _logger.LogWarning("{Operation} returned {StatusCode}, retrying in {Delay}s ({Attempt}/{Max})",
                     request.Method, result.StatusCode, delay.TotalSeconds, attempt, maxAttempts);
             }
-            catch (HttpRequestException ex) when (attempt < maxAttempts)
+            catch (Exception ex) when (IsNetworkFailure(ex, ct) && attempt < maxAttempts)
             {
                 _logger.LogWarning(ex, "{Operation} request failed, retrying in {Delay}s ({Attempt}/{Max})",
                     request.Method, delay.TotalSeconds, attempt, maxAttempts);
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (IsNetworkFailure(ex, ct))
             {
                 _logger.LogError(ex, "{Operation} failed after {Max} attempt(s)", request.Method, maxAttempts);
                 break;
@@ -67,6 +67,10 @@ internal sealed class TelegramClient
 
         return TelegramResult.NoAnswer;
     }
+
+    // HttpClient reports its own timeout as a cancellation
+    private static bool IsNetworkFailure(Exception ex, CancellationToken ct)
+        => ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested);
 
     private void LogFailure(TelegramRequest request, TelegramResult result)
     {

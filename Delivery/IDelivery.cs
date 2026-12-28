@@ -9,4 +9,7 @@ namespace TelegramNotifier.Delivery;
 internal interface IDelivery
 {
     Task SendAsync(TelegramClient telegram, CancellationToken ct);
+
+    /// <summary>Called instead of <see cref="SendAsync"/> when the queue has no room for it.</summary>
+    void OnDropped() { }
 }

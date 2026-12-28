@@ -14,7 +14,7 @@ using TelegramNotifier.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
 var dryRun = args.Contains("--dry-run");
-var token = "dry-run";
+var token = "1:dry-run";
 var chatId = "1";
 
 if (!dryRun)

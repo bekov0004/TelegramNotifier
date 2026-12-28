@@ -31,31 +31,34 @@ internal sealed class Notifier : ITelegramNotifier
         _liveCards = liveCards;
     }
 
-    public async Task SendMessageAsync(string message, LogLevel level = LogLevel.Information)
+    public Task SendMessageAsync(string message, LogLevel level = LogLevel.Information)
     {
-        if (!_options.Enabled || string.IsNullOrWhiteSpace(message)) return;
+        if (!_options.Enabled || string.IsNullOrWhiteSpace(message)) return Task.CompletedTask;
 
-        await _queue.AddAsync(TextDelivery.Create($"{GetLevelPrefix(level)} {message}", caption: null, isMarkdown: true));
+        _queue.Add(TextDelivery.Create($"{GetLevelPrefix(level)} {message}", caption: null, isMarkdown: true));
+        return Task.CompletedTask;
     }
 
-    public async Task SendExceptionAsync(Exception ex, HttpContext? context = null)
+    public Task SendExceptionAsync(Exception ex, HttpContext? context = null)
     {
-        if (!_options.Enabled || _options.IsExceptionExcluded(ex)) return;
+        if (!_options.Enabled || _options.IsExceptionExcluded(ex)) return Task.CompletedTask;
 
         if (_options.UseLiveCards)
-            await _liveCards.ReportAsync(ex, context);
+            _liveCards.Report(ex, context);
         else if (!_throttle.IsDuplicate(ex))
-            await SendReportAsync(ex, context);
+            SendReport(ex, context);
+
+        return Task.CompletedTask;
     }
 
-    private async Task SendReportAsync(Exception ex, HttpContext? context)
+    private void SendReport(Exception ex, HttpContext? context)
     {
         var custom = FormatWithOptions(ex, context, out var formatterError);
         var text = custom ?? _report.Full(ex, context, formatterError);
         if (string.IsNullOrWhiteSpace(text)) return;
 
         // Only a custom formatter may use Markdown; in the default report "_" or "*" are just characters
-        await _queue.AddAsync(TextDelivery.Create(text, _report.Caption(ex, context), isMarkdown: custom != null));
+        _queue.Add(TextDelivery.Create(text, _report.Caption(ex, context), isMarkdown: custom != null));
     }
 
     // A broken formatter must not hide the exception it was given

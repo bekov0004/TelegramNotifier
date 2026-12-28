@@ -13,6 +13,12 @@ public class TelegramNotifierOptions
     public bool Enabled { get; set; } = true;
     public int MaxRetryCount { get; set; } = 3;
 
+    /// <summary>How many messages may wait. When Telegram is unreachable and the queue is full, new messages are dropped and the log says how many.</summary>
+    public int MaxQueueSize { get; set; } = 1000;
+
+    /// <summary>How long a stopping application waits for the queue to be sent. The host's own shutdown timeout also applies.</summary>
+    public TimeSpan ShutdownTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
     public string? ApplicationName { get; set; }
     public string? EnvironmentName { get; set; }
 

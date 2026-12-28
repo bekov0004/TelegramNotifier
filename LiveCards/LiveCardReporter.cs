@@ -17,7 +17,7 @@ internal sealed class LiveCardReporter
     public LiveCardReporter(IOptions<TelegramNotifierOptions> options, LiveCardRegistry registry, DeliveryQueue queue, ExceptionReport report)
         => (_options, _registry, _queue, _report) = (options.Value, registry, queue, report);
 
-    public async Task ReportAsync(Exception ex, HttpContext? context)
+    public void Report(Exception ex, HttpContext? context)
     {
         var frames = StackFrames.Shorten(ex.StackTrace);
 
@@ -25,7 +25,7 @@ internal sealed class LiveCardReporter
         var key = $"{ex.GetType().FullName}|{(frames.Count > 0 ? frames[0] : ex.Message)}";
 
         if (_registry.Register(key, () => CreateCard(key, ex, context, frames), _options.LiveCardWindow, DateTimeOffset.UtcNow, out var card))
-            await _queue.AddAsync(new LiveCardDelivery(card, _registry, IsPrivateChat(_options.ChatId)));
+            _queue.Add(new LiveCardDelivery(card, _registry, IsPrivateChat(_options.ChatId)));
     }
 
     private LiveCard CreateCard(string key, Exception ex, HttpContext? context, IReadOnlyList<string> frames)

@@ -13,6 +13,9 @@ internal sealed class LiveCardDelivery : IDelivery
     public LiveCardDelivery(LiveCard card, LiveCardRegistry registry, bool isPrivateChat)
         => (_card, _registry, _isPrivateChat) = (card, registry, isPrivateChat);
 
+    /// <summary>The next repeat gets a card of its own; otherwise the error would stay silent until the window ends.</summary>
+    public void OnDropped() => _registry.Remove(_card);
+
     public async Task SendAsync(TelegramClient telegram, CancellationToken ct)
     {
         var state = _registry.Read(_card);

@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using TelegramNotifier.Delivery;
 using TelegramNotifier.LiveCards;
 using TelegramNotifier.Models;
@@ -50,6 +52,8 @@ public static class ServiceCollectionExtensions
                 options.ApplicationName ??= env.ApplicationName;
                 options.EnvironmentName ??= env.EnvironmentName;
             });
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TelegramNotifierOptions>, TelegramNotifierOptionsValidator>());
 
         services.AddSingleton<ITelegramNotifier, Notifier>();
 
