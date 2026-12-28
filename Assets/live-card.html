@@ -1,0 +1,44 @@
+<style>
+body{margin:0;padding:0}
+.c{padding:12px 14px 14px}
+.h{display:flex;gap:10px;align-items:flex-start}
+.t{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;color:var(--tg-theme-destructive-text-color)}
+.n{padding:1px 9px;border-radius:11px;background:var(--tg-theme-destructive-text-color);color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+.m{margin:4px 0 8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.k{color:var(--tg-theme-hint-color);font-size:.85em;overflow-wrap:anywhere}
+.g{display:flex;align-items:flex-end;gap:2px;height:36px;margin:10px 0 4px}
+.g i{flex:1;height:2px;border-radius:2px;background:var(--tg-theme-secondary-bg-color);transition:height .4s}
+.g i.on{background:var(--tg-theme-destructive-text-color)}
+.r{display:flex;justify-content:space-between;gap:8px}
+summary{margin-top:8px;color:var(--tg-theme-link-color)}
+pre{margin:6px 0 0;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+button{margin-top:10px;width:100%}
+</style>
+<div class="c">
+<div class="h"><div class="t">{{type}}</div><div class="n" id="n">×1</div></div>
+<div class="m">{{message}}</div>
+<div class="k">{{source}}</div>
+<div class="g" id="g"></div>
+<div class="k r"><span id="f"></span><span id="l"></span></div>
+<details{{hide}}><summary>Stack trace</summary><pre>{{stack}}</pre></details>
+<button id="b">Copy error</button>
+<span id="x" hidden>{{copy}}</span>
+</div>
+<script>
+(function(){
+var T=window.TelegramWidget,s=null,g=document.getElementById('g'),i;
+function $(id){return document.getElementById(id)}
+for(i=0;i<24;i++)g.appendChild(document.createElement('i'));
+function ago(t){var d=Math.max(0,Math.round(Date.now()/1000-t));return d<60?'just now':d<3600?Math.floor(d/60)+' min ago':d<86400?Math.floor(d/3600)+' h ago':Math.floor(d/86400)+' d ago'}
+function tick(){if(s){$('f').textContent='first '+ago(s.f);$('l').textContent=s.n>1?'last '+ago(s.l):''}}
+function draw(){
+try{s=JSON.parse(T.chatData)||s}catch(e){}
+if(!s)return;
+$('n').textContent='×'+s.n;
+var m=Math.max.apply(null,s.b);
+s.b.forEach(function(v,k){var e=g.children[k];e.className=v?'on':'';e.style.height=v?Math.max(4,Math.round(36*v/m))+'px':'2px'});
+tick()}
+$('b').onclick=function(){T.copyText($('x').textContent)};
+T.onEvent('chatDataChanged',draw);T.onEvent('activated',tick);setInterval(tick,20000);draw()
+})()
+</script>

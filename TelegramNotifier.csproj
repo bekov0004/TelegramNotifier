@@ -22,6 +22,9 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="6.0.0" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="6.0.0" />
 
+    <EmbeddedResource Include="Assets/live-card.html" LogicalName="live-card.html" />
+    <InternalsVisibleTo Include="TelegramNotifier.Tests" />
+
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
