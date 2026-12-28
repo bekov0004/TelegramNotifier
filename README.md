@@ -310,6 +310,17 @@ takes messages from it one by one and calls the Telegram Bot API through `IHttpC
 - The queue is not saved to disk: messages that are still waiting when the app stops are lost.
 - The bot token is part of the request address, so request logging of the library's `HttpClient` is off.
 
+The code is split by responsibility:
+
+| Folder | What it does |
+|--------|--------------|
+| `Services` | `ITelegramNotifier`: decides what is sent and in which form |
+| `Reports` | Turns an exception into text, suppresses duplicates |
+| `Delivery` | The queue, the background worker and the kinds of messages. A new kind is a new `IDelivery` class |
+| `Telegram` | The only code that calls the Bot API: requests, retries, answers |
+| `LiveCards` | Counts repeats, draws the cards and updates them |
+| `Extensions`, `Middleware`, `Models` | Registration, exception middleware and options |
+
 ## Requirements
 
 - .NET 6, 7, 8, 9, 10 or 11.

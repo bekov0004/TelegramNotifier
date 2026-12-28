@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.0] - Unreleased
+
+Registration, options and `ITelegramNotifier` are used as before. Only code that touched the library's internal classes needs a change.
+
+### Added
+- `ITelegramNotifier` can be injected into singletons and background services
+- `TelegramNotifierOptions.HttpClientName` — the name of the library's `HttpClient`, for example to add a proxy; replaces `nameof(TelegramBackgroundWorker)`, the name itself is the same
+
+### Changed
+- The code is split by responsibility: `Delivery`, `Telegram`, `Reports`, `LiveCards`
+- Log categories follow the new classes; all of them still start with `TelegramNotifier`
+
+### Removed
+- Internal classes are no longer public: `TelegramBackgroundWorker`, `TelegramNotifierQueue`, `TelegramNotifierThrottle`, `TelegramMessage`, `TelegramExceptionMiddleware` and the class `TelegramNotifier` (use `ITelegramNotifier`)
+
+---
+
 ## [2.2.1] - 2026-12-28
 
 ### Added
