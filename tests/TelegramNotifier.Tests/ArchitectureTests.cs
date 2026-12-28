@@ -15,7 +15,7 @@ public class ArchitectureTests
     [Fact]
     public void Only_the_api_is_public()
     {
-        var expected = new[] { typeof(ApplicationBuilderExtensions), typeof(ITelegramNotifier), typeof(ServiceCollectionExtensions), typeof(TelegramNotifierOptions) };
+        var expected = new[] { typeof(Extensions.ApplicationBuilderExtensions), typeof(ITelegramNotifier), typeof(ServiceCollectionExtensions), typeof(TelegramNotifierOptions) };
 
         Assert.Equal(expected.OrderBy(t => t.Name), typeof(ITelegramNotifier).Assembly.GetExportedTypes().OrderBy(t => t.Name));
     }
