@@ -11,6 +11,8 @@
     <Description>Simple Telegram notifier for sending exceptions and logs</Description>
     <PackageTags>telegram;logging;exceptions;notifier</PackageTags>
     <RepositoryUrl>https://github.com/bekov0004/TelegramNotifier</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/bekov0004/TelegramNotifier</PackageProjectUrl>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;samples/**</DefaultItemExcludes>
     <PackageReleaseNotes>See full changelog: https://github.com/bekov0004/TelegramNotifier/blob/main/CHANGELOG.md</PackageReleaseNotes>
@@ -25,7 +27,48 @@
     <EmbeddedResource Include="Assets/live-card.html" LogicalName="live-card.html" />
     <InternalsVisibleTo Include="TelegramNotifier.Tests" />
 
-    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="Assets/icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <!--
+    nuget.org escapes raw HTML, so the package README is built from README.md at pack time:
+    "github:start ... github:end" comment blocks are dropped and "nuget:start ... nuget:end" comments are unwrapped.
+    One README, no copy to keep in sync.
+  -->
+  <UsingTask TaskName="BuildPackageReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var text = File.ReadAllText(Source);
+        text = Regex.Replace(text, @"\A<!--\r?\n[\s\S]*?\r?\n-->\r?\n", "");
+        text = Regex.Replace(text, @"<!-- github:start -->[\s\S]*?<!-- github:end -->\r?\n", "");
+        text = Regex.Replace(text, @"<!-- nuget:start\r?\n([\s\S]*?)nuget:end -->", "$1");
+        var html = Regex.Match(text, @"^\s*<(p|table|img|h1|a|div)\b[^>]*>", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        if (html.Success)
+        {
+            Log.LogError("README.md: raw HTML outside a github:start/github:end block would show as text on nuget.org: " + html.Value);
+            return false;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        File.WriteAllText(Destination, text);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="PackReadme" BeforeTargets="_GetPackageFiles">
+    <!-- set here, not at the top: IntermediateOutputPath is only defined once the SDK targets have been imported -->
+    <PropertyGroup>
+      <PackedReadme>$(ProjectDir)$(IntermediateOutputPath)nuget/README.md</PackedReadme>
+    </PropertyGroup>
+    <BuildPackageReadme Source="$(MSBuildProjectDirectory)/README.md" Destination="$(PackedReadme)" />
+    <ItemGroup>
+      <None Include="$(PackedReadme)" Pack="true" PackagePath="\README.md" />
+    </ItemGroup>
+  </Target>
 
 </Project>
