@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'release/**']
+    branches: [main, '[0-9]+.[0-9]+.[0-9]+'] # a version is developed in a branch with its name
 
 concurrency:
   group: ci-${{ github.ref }}

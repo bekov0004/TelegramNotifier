@@ -15,7 +15,7 @@ Recommended: **Settings > Rules > Rulesets**, one for the branch `main` (require
 
 ## Each release
 
-1. On `main`, the project has the new `<Version>` and `CHANGELOG.md` has its section with a date.
+1. Develop the version in a branch with its name, for example `3.0.0` (the tag is `v3.0.0`), and merge it into `main`. There, the project has the new `<Version>` and `CHANGELOG.md` has its section with a date.
 2. Tag that commit: `git tag v2.0.1 && git push origin v2.0.1`. This does not publish anything.
 3. **Actions > Publish to NuGet > Run workflow**, branch `main`, and enter the tag.
 4. When the checks have passed, open the run, compare the commit and the version, and choose **Review deployments > Approve**. Refuse, or leave it for 30 days, and nothing is published.
