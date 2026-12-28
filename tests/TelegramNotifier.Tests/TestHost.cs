@@ -69,6 +69,21 @@ internal sealed class FakeTelegram : HttpMessageHandler
 {
     private readonly Channel<Request> _requests = Channel.CreateUnbounded<Request>();
 
+    /// <summary>Answers a request instead of the default; null keeps the default.</summary>
+    public Func<Request, HttpResponseMessage?> Respond { get; set; } = _ => null;
+
+    public static HttpResponseMessage Rejects(string description) => new(HttpStatusCode.BadRequest)
+    {
+        Content = new StringContent($"{{\"ok\":false,\"description\":\"Bad Request: {description}\"}}")
+    };
+
+    /// <summary>True when nothing is sent for a while.</summary>
+    public async Task<bool> IsQuietAsync(int milliseconds = 300)
+    {
+        await Task.Delay(milliseconds);
+        return !_requests.Reader.TryPeek(out _);
+    }
+
     public async Task<Request> NextAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -84,6 +99,8 @@ internal sealed class FakeTelegram : HttpMessageHandler
 
         var request = new Request(message.RequestUri!.Segments[^1], fields);
         _requests.Writer.TryWrite(request);
+        if (Respond(request) is { } response)
+            return response;
 
         var text = request["text"] ?? request["caption"] ?? "";
         var broken = request["parse_mode"] == "Markdown" && "_*`".Any(c => text.Count(x => x == c) % 2 == 1);
@@ -92,7 +109,7 @@ internal sealed class FakeTelegram : HttpMessageHandler
             {
                 Content = new StringContent("{\"ok\":false,\"description\":\"Bad Request: can't parse entities: Can't find end of the entity\"}")
             }
-            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true}") };
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true,\"result\":{\"message_id\":77}}") };
     }
 
     // The factory disposes handlers; this one is shared
