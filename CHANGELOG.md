@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.0] - 2026-12-28
+
+### Added
+- Live error cards via `UseLiveCards` — one card per error that counts its repeats: an HTML widget in private chats, a rich message in groups and channels, and the ordinary report when Telegram refuses both
+- `LiveCardWindow` option — how long a card counts repeats (default: 1 hour)
+
+---
+
 ## [2.1.0] - 2026-12-28
 
 ### Added
