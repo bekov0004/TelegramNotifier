@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.1.0] - 2026-12-28
+
+### Added
+- .NET 10 and .NET 11 support
+
+### Fixed
+- Messages with an unpaired `_`, `*`, `` ` `` or `[` were rejected by Telegram and lost — they are now sent again as plain text
+- The default exception report and file captions are sent as plain text, so type names and paths appear unchanged
+- The bot token was written to the application logs as part of the request URL — request logging of the library's `HttpClient` is now off
+- An error in `ExceptionFormatter` replaced the original exception — the default report is now sent, with a note about the formatter error
+- `UseTelegramNotifier()` always rethrows the application's own exception, even if the notifier fails
+
+---
+
 ## [2.0.0] - 2026-06-04
 
 ### Added

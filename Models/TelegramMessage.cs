@@ -6,4 +6,7 @@ public class TelegramMessage
     public bool IsFile { get; set; }
     public string? FileContent { get; set; }
     public string? Caption { get; set; }
+
+    // Text without Markdown, sent exactly as it is
+    internal bool IsPlainText { get; set; }
 }

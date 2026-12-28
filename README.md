@@ -25,6 +25,8 @@ A lightweight .NET library for sending logs and exceptions to Telegram with supp
 - .NET 7
 - .NET 8
 - .NET 9
+- .NET 10
+- .NET 11
 
 ---
 

@@ -51,19 +51,30 @@ public class TelegramBackgroundWorker : BackgroundService
     private Task SendTextAsync(TelegramMessage msg, CancellationToken ct)
     {
         var url = $"https://api.telegram.org/bot{_options.BotToken}/sendMessage";
+        var useMarkdown = !msg.IsPlainText;
 
-        return SendWithRetryAsync("sendMessage", innerCt =>
+        return SendWithRetryAsync("sendMessage", async innerCt =>
         {
             using var form = new MultipartFormDataContent();
             form.Add(new StringContent(_options.ChatId), "chat_id");
             form.Add(new StringContent(msg.Text ?? ""), "text");
-            form.Add(new StringContent("Markdown"), "parse_mode");
+
+            if (useMarkdown)
+                form.Add(new StringContent("Markdown"), "parse_mode");
 
             if (_options.MessageThreadId.HasValue)
                 form.Add(new StringContent(_options.MessageThreadId.Value.ToString()), "message_thread_id");
 
-            return _httpClient.PostAsync(url, form, innerCt);
-        }, ct);
+            return await _httpClient.PostAsync(url, form, innerCt);
+        }, ct, body =>
+        {
+            // An unpaired "_", "*", "`" or "[": send the text as it is instead of losing it
+            if (!useMarkdown || !body.Contains("can't parse entities", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            useMarkdown = false;
+            return true;
+        });
     }
 
     private Task SendFileAsync(TelegramMessage msg, CancellationToken ct)
@@ -76,11 +87,11 @@ public class TelegramBackgroundWorker : BackgroundService
         {
             using var form = new MultipartFormDataContent();
             form.Add(new StringContent(_options.ChatId), "chat_id");
-            form.Add(new StringContent("Markdown"), "parse_mode");
 
             if (_options.MessageThreadId.HasValue)
                 form.Add(new StringContent(_options.MessageThreadId.Value.ToString()), "message_thread_id");
 
+            // No parse_mode: the caption contains type names and paths, not Markdown
             form.Add(new StringContent(msg.Caption ?? "Log"), "caption");
 
             var file = new ByteArrayContent(bytes);
@@ -94,7 +105,8 @@ public class TelegramBackgroundWorker : BackgroundService
     private async Task SendWithRetryAsync(
         string operation,
         Func<CancellationToken, Task<HttpResponseMessage>> send,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<string, bool>? tryFixBadRequest = null)
     {
         var maxAttempts = _options.MaxRetryCount + 1;
 
@@ -113,6 +125,13 @@ public class TelegramBackgroundWorker : BackgroundService
                 if (!isRetryable || attempt == maxAttempts)
                 {
                     var body = await response.Content.ReadAsStringAsync(ct);
+
+                    if (response.StatusCode == HttpStatusCode.BadRequest && tryFixBadRequest?.Invoke(body) == true)
+                    {
+                        attempt--; // a corrected request is not a retry
+                        continue;
+                    }
+
                     _logger.LogError("{Operation} failed with {StatusCode}: {Body}", operation, statusCode, body);
                     return;
                 }

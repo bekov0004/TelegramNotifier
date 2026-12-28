@@ -1,17 +1,18 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net6.0;net7.0;net8.0;net9.0</TargetFrameworks>
+    <TargetFrameworks>net6.0;net7.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageId>TelegramNotifier</PackageId>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Authors>Anushervon</Authors>
     <Description>Simple Telegram notifier for sending exceptions and logs</Description>
     <PackageTags>telegram;logging;exceptions;notifier</PackageTags>
     <RepositoryUrl>https://github.com/bekov0004/TelegramNotifier</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
     <PackageReleaseNotes>See full changelog: https://github.com/bekov0004/TelegramNotifier/blob/main/CHANGELOG.md</PackageReleaseNotes>
   </PropertyGroup>
 

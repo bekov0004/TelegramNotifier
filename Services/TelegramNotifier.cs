@@ -30,9 +30,13 @@ public class TelegramNotifier : ITelegramNotifier
         if (_throttle.IsDuplicate(ex)) return;
 
         var caption = BuildExceptionCaption(ex, context);
-        var fileContent = _options.ExceptionFormatter?.Invoke(ex, context) ?? BuildExceptionFile(ex, context);
+        var formatted = FormatException(ex, context, out var formatterError);
 
-        await ProcessAsync(fileContent, caption);
+        // Only a custom formatter may use Markdown; in the default report "_" or "*" are just characters
+        if (formatted != null)
+            await ProcessAsync(formatted, caption);
+        else
+            await ProcessAsync(BuildExceptionFile(ex, context, formatterError), caption, isPlainText: true);
     }
 
     public async Task SendMessageAsync(string message, LogLevel level = LogLevel.Information)
@@ -42,6 +46,21 @@ public class TelegramNotifier : ITelegramNotifier
 
         var prefix = GetLevelPrefix(level);
         await ProcessAsync($"{prefix} {message}", null);
+    }
+
+    // A broken formatter must not hide the exception it was given
+    private string? FormatException(Exception ex, HttpContext? context, out Exception? formatterError)
+    {
+        formatterError = null;
+        try
+        {
+            return _options.ExceptionFormatter?.Invoke(ex, context);
+        }
+        catch (Exception error)
+        {
+            formatterError = error;
+            return null;
+        }
     }
 
     private static string GetLevelPrefix(LogLevel level) => level switch
@@ -55,7 +74,7 @@ public class TelegramNotifier : ITelegramNotifier
         _                    => "`[LOG]`"
     };
 
-    private async Task ProcessAsync(string content, string? caption)
+    private async Task ProcessAsync(string content, string? caption, bool isPlainText = false)
     {
         if (!_options.Enabled) return;
         if (string.IsNullOrWhiteSpace(content)) return;
@@ -74,7 +93,8 @@ public class TelegramNotifier : ITelegramNotifier
             await _queue.EnqueueAsync(new TelegramMessage
             {
                 IsFile = false,
-                Text = content
+                Text = content,
+                IsPlainText = isPlainText
             });
         }
     }
@@ -101,7 +121,7 @@ public class TelegramNotifier : ITelegramNotifier
         return string.Join(" | ", parts);
     }
 
-    private string BuildExceptionFile(Exception ex, HttpContext? context)
+    private string BuildExceptionFile(Exception ex, HttpContext? context, Exception? formatterError)
     {
         var sb = new System.Text.StringBuilder();
 
@@ -136,6 +156,13 @@ public class TelegramNotifier : ITelegramNotifier
             sb.AppendLine();
             sb.AppendLine("---- INNER EXCEPTION ----");
             sb.AppendLine(ex.InnerException.ToString());
+        }
+
+        if (formatterError != null)
+        {
+            sb.AppendLine();
+            sb.AppendLine("---- EXCEPTION FORMATTER FAILED ----");
+            sb.AppendLine($"{formatterError.GetType().Name}: {formatterError.Message}");
         }
 
         sb.AppendLine();

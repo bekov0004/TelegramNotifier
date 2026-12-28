@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TelegramNotifier.Services;
 
 namespace TelegramNotifier.Middleware;
@@ -20,7 +22,17 @@ public class TelegramExceptionMiddleware
         }
         catch (Exception ex)
         {
-            await notifier.SendExceptionAsync(ex, context);
+            try
+            {
+                await notifier.SendExceptionAsync(ex, context);
+            }
+            catch (Exception notifierError)
+            {
+                // The application must see its own exception, not ours
+                context.RequestServices?.GetService<ILogger<TelegramExceptionMiddleware>>()
+                    ?.LogError(notifierError, "Failed to queue the exception for Telegram");
+            }
+
             throw;
         }
     }

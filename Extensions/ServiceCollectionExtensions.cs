@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http;
 using TelegramNotifier.Models;
 using TelegramNotifier.Services;
 
@@ -8,7 +9,7 @@ namespace TelegramNotifier.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    // Только из кода
+    // From code only
     public static IServiceCollection AddTelegramNotifier(
         this IServiceCollection services,
         Action<TelegramNotifierOptions> configure)
@@ -17,7 +18,7 @@ public static class ServiceCollectionExtensions
         return services.RegisterServices();
     }
 
-    // Только из секции appsettings
+    // From an appsettings section only
     public static IServiceCollection AddTelegramNotifier(
         this IServiceCollection services,
         IConfigurationSection section)
@@ -26,7 +27,7 @@ public static class ServiceCollectionExtensions
         return services.RegisterServices();
     }
 
-    // Секция appsettings + переопределение из кода
+    // An appsettings section, overridden from code
     public static IServiceCollection AddTelegramNotifier(
         this IServiceCollection services,
         IConfigurationSection section,
@@ -50,6 +51,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TelegramNotifierThrottle>();
         services.AddScoped<ITelegramNotifier, Services.TelegramNotifier>();
         services.AddHttpClient(nameof(TelegramBackgroundWorker));
+
+        // First, so that it runs after the filter that adds the logging handlers
+        services.Insert(0, ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, TelegramHttpLoggingFilter>());
         services.AddHostedService<TelegramBackgroundWorker>();
 
         return services;
