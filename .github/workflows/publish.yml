@@ -1,0 +1,131 @@
+# Publishes TelegramNotifier to nuget.org. How to release, and the settings it needs: .github/RELEASING.md
+#
+# Started by hand from main, with the tag to publish. A tag would run the workflow file of its own
+# commit, which could have the checks removed. The environment "release" accepts only main, so the
+# NuGet key can be reached from main's copy of this file and from nowhere else.
+name: Publish to NuGet
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag on main, for example v2.0.1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+jobs:
+  gate:
+    name: Check the tag and the settings
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.gate.outputs.commit }}
+      version: ${{ steps.gate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: node tests/release/gate.mjs --tag "$TAG" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ inputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # This job is outside the environment, so it must not see the key
+          KEY_OUTSIDE: ${{ secrets.NUGET_API_KEY != '' }}
+
+  verify:
+    needs: gate
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: ${{ needs.gate.outputs.commit }}
+
+  # Waits for approval. Without it, or when it is refused, this job and all later ones do not run.
+  publish:
+    needs: [gate, verify]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tag has not moved while waiting
+        run: node tests/release/gate.mjs --tag "$TAG" --commit "$COMMIT"
+        env:
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ needs.gate.outputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+          KEY_OUTSIDE: 'false' # checked in the first job; here the key is expected
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - name: This is the package that was checked
+        run: echo "${{ needs.verify.outputs.sha256 }}  artifacts/TelegramNotifier.$VERSION.nupkg" | sha256sum --check
+      # Lets a run that failed after the push be repeated. A different package under this version stops here.
+      - name: Look for this version on nuget.org
+        id: published
+        run: node tests/release/published.mjs --package "artifacts/TelegramNotifier.$VERSION.nupkg" --version "$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Push to nuget.org
+        if: steps.published.outputs.state == 'missing'
+        run: dotnet nuget push "artifacts/TelegramNotifier.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+
+  # nuget.org has the package, and it is the checked one
+  confirm:
+    name: Check the published package
+    needs: [gate, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - run: node tests/release/published.mjs --package "artifacts/TelegramNotifier.$VERSION.nupkg" --version "$VERSION" --wait 30
+
+  github-release:
+    needs: [gate, confirm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          # This version's section of CHANGELOG.md, without its heading
+          awk -v v="$VERSION" '/^## /{ if (p) exit; if (index($0, "[" v "]") || index($0, " " v)) { p=1; next } } p' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" artifacts/*.nupkg --verify-tag --title "v$VERSION" --notes-file notes.md

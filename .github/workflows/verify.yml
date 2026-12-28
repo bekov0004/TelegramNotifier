@@ -1,0 +1,81 @@
+# All checks, shared by pull requests (ci.yml) and releases (publish.yml).
+# The package is built once, and publish.yml publishes that file.
+name: Verify
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check; by default the one that started the run
+        type: string
+    outputs:
+      sha256:
+        description: SHA-256 of the checked package
+        value: ${{ jobs.pack.outputs.sha256 }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  library:
+    name: Library tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            7.0.x
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - run: dotnet test tests/TelegramNotifier.Tests -c Release
+
+  release-rules:
+    name: Release rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+        working-directory: tests/release
+
+  pack:
+    name: Build the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      # With GeneratePackageOnBuild, "dotnet pack" does not build the project first and fails
+      - run: dotnet pack TelegramNotifier.csproj -c Release -o artifacts -p:GeneratePackageOnBuild=false
+      - id: hash
+        run: echo "sha256=$(sha256sum artifacts/*.nupkg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: artifacts/*.nupkg
+          if-no-files-found: error
