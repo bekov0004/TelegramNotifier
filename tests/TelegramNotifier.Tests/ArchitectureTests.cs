@@ -1,7 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using TelegramNotifier.Extensions;
-using TelegramNotifier.Middleware;
 using TelegramNotifier.Models;
 using TelegramNotifier.Services;
 using Xunit;
@@ -48,5 +49,23 @@ public class ArchitectureTests
         Assert.Equal("7", retry["message_thread_id"]);
         Assert.EndsWith("second", (await host.Telegram.NextAsync())["text"]);
         Assert.Contains(host.Logs.Lines, line => line.StartsWith("Error") && line.Contains("chat not found"));
+    }
+
+    [Fact]
+    public async Task Middleware_reports_and_rethrows_in_a_real_pipeline()
+    {
+        await using var host = await TestHost.StartAsync();
+        var original = new InvalidOperationException("from the endpoint");
+        var app = new ApplicationBuilder(host.Services);
+        app.UseTelegramNotifier();
+        app.Run(_ => throw original);
+
+        var context = new DefaultHttpContext { RequestServices = host.Services, Request = { Method = "GET", Path = "/orders" } };
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => app.Build()(context));
+
+        Assert.Same(original, thrown);
+        var text = (await host.Telegram.NextAsync())["text"];
+        Assert.Contains("from the endpoint", text);
+        Assert.Contains("/orders", text);
     }
 }
