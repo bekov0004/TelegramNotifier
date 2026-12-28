@@ -9,15 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.0.0] - Unreleased
 
-Registration, options and `ITelegramNotifier` are used as before. Only code that touched the library's internal classes needs a change.
+Registration, options and `ITelegramNotifier` are used as before. Two things may need a change: code that touched the library's internal classes, and apps that run without a `BotToken` or `ChatId` — they must set `Enabled` to `false`.
 
 ### Added
 - `ITelegramNotifier` can be injected into singletons and background services
+- `MaxQueueSize` option (default: 1000) — the queue no longer grows without limit while Telegram is unreachable; dropped messages are counted in the log
+- `ShutdownTimeout` option (default: 5 seconds) — a stopping app sends the waiting messages instead of losing them
 - `TelegramNotifierOptions.HttpClientName` — the name of the library's `HttpClient`, for example to add a proxy; replaces `nameof(TelegramBackgroundWorker)`, the name itself is the same
 
 ### Changed
+- The options are checked at startup: an enabled notifier without a valid `BotToken` or `ChatId` stops the app with an explanation
 - The code is split by responsibility: `Delivery`, `Telegram`, `Reports`, `LiveCards`
 - Log categories follow the new classes; all of them still start with `TelegramNotifier`
+
+### Fixed
+- A request that timed out was not retried; with live cards on, the error then stayed silent until the end of `LiveCardWindow`
 
 ### Removed
 - Internal classes are no longer public: `TelegramBackgroundWorker`, `TelegramNotifierQueue`, `TelegramNotifierThrottle`, `TelegramMessage`, `TelegramExceptionMiddleware` and the class `TelegramNotifier` (use `ITelegramNotifier`)

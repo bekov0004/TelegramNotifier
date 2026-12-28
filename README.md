@@ -211,6 +211,8 @@ builder.Services.AddTelegramNotifier(
 | `Enabled`                | `bool`            | `true`       | Master switch — set to `false` to silence all sending    |
 | `MessageThreadId`        | `int?`            | `null`       | Topic ID for forum groups                                |
 | `MaxRetryCount`          | `int`             | `3`          | Max retry attempts on HTTP failure                       |
+| `MaxQueueSize`           | `int`             | `1000`       | How many messages may wait; when full, new ones are dropped |
+| `ShutdownTimeout`        | `TimeSpan`        | 5 seconds    | How long a stopping app waits for the queue to be sent   |
 | `ApplicationName`        | `string?`         | auto         | App name shown in notifications (auto-filled from host)  |
 | `EnvironmentName`        | `string?`         | auto         | Environment shown in notifications (auto-filled from host)|
 | `DuplicateThrottleWindow`| `TimeSpan`        | `Zero`       | Suppress duplicate exception types within this window    |
@@ -218,6 +220,9 @@ builder.Services.AddTelegramNotifier(
 | `UseLiveCards`           | `bool`            | `false`      | One card per error that counts its repeats               |
 | `LiveCardWindow`         | `TimeSpan`        | 1 hour       | How long a card counts repeats                           |
 | `ExceptionFormatter`     | `Func<Exception, HttpContext?, string>?` | `null` | Custom formatter for exception body    |
+
+The options are checked when the app starts: without a valid `BotToken` and `ChatId` it does not start and says why.
+To run without Telegram, for example in development, set `Enabled` to `false`.
 
 ## Live error cards
 
@@ -305,9 +310,10 @@ If the result exceeds 2000 characters it is sent as a `.txt` file — the captio
 `SendMessageAsync` and `SendExceptionAsync` only put a message into an in-memory queue. A `BackgroundService`
 takes messages from it one by one and calls the Telegram Bot API through `IHttpClientFactory`.
 
-- A network error, a `5xx` or a `429` is retried up to `MaxRetryCount` times: after 1, 2, 4... seconds, or after the time Telegram asks for.
+- A network error, a timeout, a `5xx` or a `429` is retried up to `MaxRetryCount` times: after 1, 2, 4... seconds, or after the time Telegram asks for.
 - `SendMessageAsync` accepts Telegram's Markdown. If Telegram cannot parse it, the text is sent again as plain text.
-- The queue is not saved to disk: messages that are still waiting when the app stops are lost.
+- The queue holds up to `MaxQueueSize` messages. When it is full, new messages are dropped and the log says how many; your requests never wait for Telegram.
+- A stopping app sends what is waiting for up to `ShutdownTimeout`. The queue is not saved to disk: the rest is lost, and so is everything if the process is killed.
 - The bot token is part of the request address, so request logging of the library's `HttpClient` is off.
 
 The code is split by responsibility:
