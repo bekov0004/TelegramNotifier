@@ -37,7 +37,7 @@ internal sealed class TestHost : IAsyncDisposable
                     options.ChatId = "1";
                     configure?.Invoke(options);
                 });
-                services.AddHttpClient(nameof(TelegramBackgroundWorker)).ConfigurePrimaryHttpMessageHandler(() => Telegram);
+                services.AddHttpClient(TelegramNotifierOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Telegram);
             })
             .Build();
         _scope = _host.Services.CreateScope();

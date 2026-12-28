@@ -2,8 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
+using TelegramNotifier.Delivery;
+using TelegramNotifier.LiveCards;
 using TelegramNotifier.Models;
+using TelegramNotifier.Reports;
 using TelegramNotifier.Services;
+using TelegramNotifier.Telegram;
 
 namespace TelegramNotifier.Extensions;
 
@@ -47,14 +51,26 @@ public static class ServiceCollectionExtensions
                 options.EnvironmentName ??= env.EnvironmentName;
             });
 
-        services.AddSingleton<TelegramNotifierQueue>();
-        services.AddSingleton<TelegramNotifierThrottle>();
-        services.AddScoped<ITelegramNotifier, Services.TelegramNotifier>();
-        services.AddHttpClient(nameof(TelegramBackgroundWorker));
+        services.AddSingleton<ITelegramNotifier, Notifier>();
 
+        // What to say about an exception, and whether to say it again
+        services.AddSingleton<ExceptionReport>();
+        services.AddSingleton<DuplicateThrottle>();
+
+        // Sending in the background
+        services.AddSingleton<DeliveryQueue>();
+        services.AddHostedService<DeliveryWorker>();
+
+        // Live cards
+        services.AddSingleton<LiveCardRegistry>();
+        services.AddSingleton<LiveCardReporter>();
+        services.AddHostedService<LiveCardUpdater>();
+
+        // Telegram
+        services.AddSingleton<TelegramClient>();
+        services.AddHttpClient(TelegramNotifierOptions.HttpClientName);
         // First, so that it runs after the filter that adds the logging handlers
         services.Insert(0, ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, TelegramHttpLoggingFilter>());
-        services.AddHostedService<TelegramBackgroundWorker>();
 
         return services;
     }

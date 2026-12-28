@@ -4,6 +4,9 @@ namespace TelegramNotifier.Models;
 
 public class TelegramNotifierOptions
 {
+    /// <summary>The name of the library's HttpClient, for example to add a proxy: <c>services.AddHttpClient(TelegramNotifierOptions.HttpClientName)</c>.</summary>
+    public const string HttpClientName = "TelegramBackgroundWorker"; // the name before 3.0, which applications may already use
+
     public string BotToken { get; set; } = null!;
     public string ChatId { get; set; } = null!;
     public int? MessageThreadId { get; set; }

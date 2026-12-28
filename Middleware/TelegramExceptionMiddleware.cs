@@ -5,7 +5,7 @@ using TelegramNotifier.Services;
 
 namespace TelegramNotifier.Middleware;
 
-public class TelegramExceptionMiddleware
+internal sealed class TelegramExceptionMiddleware
 {
     private readonly RequestDelegate _next;
 

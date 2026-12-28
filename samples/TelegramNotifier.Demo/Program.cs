@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TelegramNotifier.Extensions;
+using TelegramNotifier.Models;
 using TelegramNotifier.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -38,12 +39,11 @@ builder.Services.AddTelegramNotifier(options =>
     options.UseLiveCards = true;
 });
 if (dryRun)
-    builder.Services.AddHttpClient(nameof(TelegramBackgroundWorker)).ConfigurePrimaryHttpMessageHandler(() => new DryRunHandler());
+    builder.Services.AddHttpClient(TelegramNotifierOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new DryRunHandler());
 
 using var host = builder.Build();
 await host.StartAsync();
-using var scope = host.Services.CreateScope();
-var notifier = scope.ServiceProvider.GetRequiredService<ITelegramNotifier>();
+var notifier = host.Services.GetRequiredService<ITelegramNotifier>();
 
 while (true)
 {

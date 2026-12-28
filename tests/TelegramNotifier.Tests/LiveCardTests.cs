@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using TelegramNotifier.LiveCards;
 using TelegramNotifier.Models;
-using TelegramNotifier.Services;
 using Xunit;
 
 namespace TelegramNotifier.Tests;
@@ -148,8 +148,8 @@ public class LiveCardTests
     {
         var card = new LiveCard { Type = "E", Message = "</div><script>alert(1)</script>{{stack}}\0", Source = "<b>", Report = "</pre><h1>", Frames = new[] { "<frame>" } };
 
-        var widget = LiveCardRenderer.Widget(card)!;
-        var rich = LiveCardRenderer.RichMessage(card, new LiveCardState(1, default, default, new int[24]));
+        var widget = LiveCardWidget.Html(card)!;
+        var rich = LiveCardRichMessage.Json(card, new LiveCardState(1, default, default, new int[24]));
 
         Assert.DoesNotContain("<script>alert", widget);
         Assert.Contains("{{stack}}", widget);
@@ -166,14 +166,14 @@ public class LiveCardTests
         string Text(int length) => new(Enumerable.Range(0, length).Select(_ => (char)random.Next('А', 'я')).ToArray());
         var card = new LiveCard { Type = Text(500), Message = Text(5000), Source = Text(500), Frames = Enumerable.Range(0, 5).Select(_ => Text(90)).ToList() };
 
-        Assert.NotNull(LiveCardRenderer.Widget(card));
-        Assert.True(LiveCardRenderer.WidgetData(new LiveCardState(int.MaxValue, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, Enumerable.Repeat(int.MaxValue, 24).ToArray())).Length <= 1024);
+        Assert.NotNull(LiveCardWidget.Html(card));
+        Assert.True(LiveCardWidget.Data(new LiveCardState(int.MaxValue, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, Enumerable.Repeat(int.MaxValue, 24).ToArray())).Length <= 1024);
     }
 
     [Fact]
     public void Frames_are_short_and_show_application_code_first()
     {
-        var frames = LiveCardRenderer.ShortFrames(string.Join("\r\n",
+        var frames = StackFrames.Shorten(string.Join("\r\n",
             "   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)",
             @"   at Shop.Services.OrderService.Create(Int32 id, String name) in C:\src\Shop\OrderService.cs:line 42",
             "--- End of stack trace from previous location ---",

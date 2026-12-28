@@ -1,4 +1,4 @@
-namespace TelegramNotifier.Services;
+namespace TelegramNotifier.LiveCards;
 
 internal enum LiveCardKind
 {

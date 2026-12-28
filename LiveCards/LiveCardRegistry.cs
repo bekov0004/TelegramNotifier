@@ -1,4 +1,4 @@
-namespace TelegramNotifier.Services;
+namespace TelegramNotifier.LiveCards;
 
 /// <summary>
 /// The cards that still count repeats. A repeat only changes numbers here, so even thousands of
